@@ -85,8 +85,10 @@ class Pystyle:
             return [
                 {
                     "tile": stat["tile"],
-                    "value": stat["exp_score"][clamp(turn, 0, len(stat["exp_score"]) - 1)] if stat["exp_score"] else 0,
-                    "winning": stat["win_prob"][clamp(turn, 0, len(stat["win_prob"]) - 1)] if stat["win_prob"] else 0,
+                    "value": stat["exp_score"][clamp(turn, 0, len(stat["exp_score"]) - 1)] if stat[
+                        "exp_score"] else None,
+                    "winning": stat["win_prob"][clamp(turn, 0, len(stat["win_prob"]) - 1)] if stat[
+                        "win_prob"] else None,
                 }
                 for stat in resp.json()["response"]["stats"]
             ]
@@ -112,12 +114,20 @@ class PystyleBot(RiichiLabBot):
 
         pystyle_data = self.pystyle.get_response(obs)
         for i in pystyle_data:
-            i["score"] = i["value"] - (1 - i["winning"]) * PystyleBot.PENALTY
+            i["score"] = i["value"] - (1 - i["winning"]) * PystyleBot.PENALTY if i["value"] is not None and i[
+                "winning"] is not None else None
 
-        best_score = max(pystyle_data, key=lambda x: x["score"])
+        pystyle_data = [i for i in pystyle_data if i["score"] is not None]
+
+        if pystyle_data:
+            best_score = max(pystyle_data, key=lambda x: x["score"])
+            tile = best_score["tile"]
+        else:
+            # TODO - add a uke bot here
+            tile = None
 
         for a in actions:
-            if a.action_type == ActionType.Discard and Pystyle.convert_tile(a.tile) == best_score["tile"]:
+            if a.action_type == ActionType.Discard and Pystyle.convert_tile(a.tile) == tile:
                 return a
 
         for a in actions:
