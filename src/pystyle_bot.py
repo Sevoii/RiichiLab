@@ -76,7 +76,12 @@ class Pystyle:
         }
 
     def get_response(self, obs: Observation) -> list:
-        resp = requests.post(self.pystyle_url, json=self.encode_to_pystyle(obs), timeout=2000)
+        try:
+            resp = requests.post(self.pystyle_url, json=self.encode_to_pystyle(obs), timeout=2000)
+        except Exception as e:
+            print("failed to fetch pystyle", e)
+            return []
+
         turn = sum(map(len, obs.discards)) // 4 + 1
 
         if resp.status_code != 200:
@@ -118,6 +123,8 @@ class PystyleBot(RiichiLabBot):
                 "winning"] is not None else None
 
         pystyle_data = [i for i in pystyle_data if i["score"] is not None]
+
+        print(f"round: {obs.kyoku_index} player: {obs.player_id} discard: {len(obs.discards[obs.player_id])}" )
 
         if pystyle_data:
             best_score = max(pystyle_data, key=lambda x: x["score"])

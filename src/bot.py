@@ -16,6 +16,10 @@ class RiichiLabBot:
             seat = None
             while True:
                 msg = json.loads(await ws.recv())
+                if "type" not in msg:
+                    print(msg)
+                    continue
+
                 match msg["type"]:
                     case "start_game":
                         seat = msg.get("id", 0)
@@ -24,7 +28,11 @@ class RiichiLabBot:
                             msg["observation"]
                         )
                         action = self.act(seat, obs)
-                        await ws.send(action.to_mjai())
+
+                        try:
+                            await ws.send(action.to_mjai())
+                        except Exception as e:
+                            print(e)
                     case "end_game":
                         break
 
