@@ -2,3 +2,6 @@
 .idea
 .venv
 .env
+
+src/mortal/*
+src/mortal_policy/*
