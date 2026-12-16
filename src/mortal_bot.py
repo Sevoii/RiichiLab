@@ -4,12 +4,12 @@ from src.mortal_policy.model import load_model as load_model_policy
 
 import riichi
 
-from src.bot import RiichiLabBot
+from src.bot import Mode, RiichiLabBot
 
 
 class MortalBot(RiichiLabBot):
-    def __init__(self, token, bot_type="classic", url="wss://game.riichi.dev/ws/validate"):
-        RiichiLabBot.__init__(self, token, url)
+    def __init__(self, token: str | None, *, mode: Mode, bot_type="classic"):
+        RiichiLabBot.__init__(self, token, mode=mode)
         if bot_type == "classic":
             self.models = [
                 riichi.mjai.Bot(load_model_classic(), i)

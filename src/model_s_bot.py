@@ -27,7 +27,7 @@ import torch  # noqa: E402
 from roboichi.arena.model_agent import ModelAgent  # noqa: E402
 from roboichi.model import actions as A  # noqa: E402
 
-from src.bot import RiichiLabBot  # noqa: E402
+from src.bot import Mode, RiichiLabBot  # noqa: E402
 
 DEFAULT_CHECKPOINT = ROOT / "src" / "model_s" / "round-tenhoui-top5-finetune"
 
@@ -86,8 +86,8 @@ class _Seat:
 
 
 class ModelSBot(RiichiLabBot):
-    def __init__(self, token, checkpoint=DEFAULT_CHECKPOINT, url="wss://game.riichi.dev/ws/validate", device=None):
-        RiichiLabBot.__init__(self, token, url)
+    def __init__(self, token: str | None, *, mode: Mode, checkpoint=DEFAULT_CHECKPOINT, device=None):
+        RiichiLabBot.__init__(self, token, mode=mode)
         device = device or ("cuda" if torch.cuda.is_available() else "cpu")
         self.agent = ModelAgent(str(checkpoint), device=device, greedy=True, kv_cache=False,
                                 amp="bf16" if device.startswith("cuda") else None)
@@ -191,7 +191,7 @@ def test_local(bot, game_mode=2, seed=42):
 
 
 def test():
-    bot = ModelSBot(None)
+    bot = ModelSBot(None, mode="validate")
     scores, ranks, env = test_local(bot)
     print(scores)
     print(ranks)

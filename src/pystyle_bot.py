@@ -1,4 +1,4 @@
-from src.bot import RiichiLabBot
+from src.bot import Mode, RiichiLabBot
 from riichienv import Action, ActionType, Observation
 import requests
 
@@ -102,8 +102,8 @@ class Pystyle:
 class PystyleBot(RiichiLabBot):
     PENALTY = 1700
 
-    def __init__(self, token, pystyle_url, url="wss://game.riichi.dev/ws/validate"):
-        RiichiLabBot.__init__(self, token, url)
+    def __init__(self, token: str | None, pystyle_url: str, *, mode: Mode):
+        RiichiLabBot.__init__(self, token, mode=mode)
         self.pystyle = Pystyle(pystyle_url)
 
     def act(self, seat: int, obs: Observation) -> Action:
@@ -145,7 +145,7 @@ class PystyleBot(RiichiLabBot):
 
 
 def test():
-    bot = PystyleBot(None, "http://localhost:8002")
+    bot = PystyleBot(None, "http://localhost:8002", mode="validate")
 
     scores, ranks, env = bot.test_local()
 

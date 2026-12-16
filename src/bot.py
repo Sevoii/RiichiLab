@@ -1,13 +1,27 @@
 from riichienv import Action, ActionType, Observation, RiichiEnv
 import websockets
+import asyncio
 import json
+import signal
 from tqdm import tqdm
+from typing import Literal, get_args
+
+Mode = Literal["ranked", "validate"]
+URLS: dict[Mode, str] = {
+    "ranked": "wss://game.riichi.dev/ws/ranked",
+    "validate": "wss://game.riichi.dev/ws/validate",
+}
 
 
 class RiichiLabBot:
-    def __init__(self, token, url="wss://game.riichi.dev/ws/validate"):
+    def __init__(self, token: str | None, *, mode: Mode):
+        if mode not in get_args(Mode):  # Literal is only checked by the IDE / type checker
+            raise ValueError(f"mode must be one of {get_args(Mode)}, got {mode!r}")
         self.headers = {"Authorization": f"Bearer {token}"}
-        self.url = url
+        self.mode: Mode = mode
+        self.url = URLS[mode]
+        self.in_game = False
+        self.stopping = False
 
     def act(self, seat: int, obs: Observation) -> Action:
         raise NotImplementedError
@@ -19,6 +33,30 @@ class RiichiLabBot:
         me = obs.scores[obs.player_id]
         place = 1 + sum(s > me for s in obs.scores)
         return f"{wind}{obs.kyoku_index + 1}-{obs.honba} | {me:,} ({place}{['st', 'nd', 'rd', 'th'][place - 1]})"
+
+    def run_forever(self):
+        """Play games back to back. The first Ctrl+C lets the current game finish and then stops; a second one (or a
+        Ctrl+C while queueing) quits at once."""
+
+        def on_sigint(signum, frame):
+            if self.stopping or not self.in_game:
+                raise KeyboardInterrupt
+            self.stopping = True
+            tqdm.write("Ctrl+C: stopping after this game (press again to quit now)")
+
+        old = signal.signal(signal.SIGINT, on_sigint)
+        games = 0
+        try:
+            while not self.stopping:
+                asyncio.run(self.run(label=f"Game {games + 1} ({self.mode})"))
+                games += 1
+        except KeyboardInterrupt:
+            tqdm.write("Quit mid-game" if self.in_game else "Quit")
+        finally:
+            signal.signal(signal.SIGINT, old)
+            self.in_game = self.stopping = False
+        print(f"Played {games} game{'s' * (games != 1)}")
+        return games
 
     async def run(self, label="Game"):
         fmt = "{desc} | {n_fmt} actions | {elapsed}"
@@ -34,13 +72,15 @@ class RiichiLabBot:
                     match msg["type"]:
                         case "start_game":
                             seat = msg.get("id", 0)
+                            self.in_game = True
                             pbar.set_description_str(f"{label}: seat {seat}")
                         case "request_action":
                             obs = Observation.deserialize_from_base64(
                                 msg["observation"]
                             )
                             last = self.status(obs)
-                            pbar.set_description_str(f"{label}: seat {seat} | {last}", refresh=False)
+                            stop = " | stopping after this game" if self.stopping else ""
+                            pbar.set_description_str(f"{label}: seat {seat} | {last}{stop}", refresh=False)
                             pbar.update(1)
 
                             action = self.act(seat, obs)
@@ -50,6 +90,7 @@ class RiichiLabBot:
                             except Exception as e:
                                 tqdm.write(f"send failed: {e}")
                         case "end_game":
+                            self.in_game = False
                             pbar.set_description_str(f"{label}: done, seat {seat} | {last}")
                             break
 
